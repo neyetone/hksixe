@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>剥离器杀号预测看板</title>
+<style>
+    :root {
+        --bg: #F5F6F8;
+        --card-bg: #FFFFFF;
+        --text-main: #1A1A1A;
+        --text-sub: #6B7280;
+        --line: #E5E7EB;
+        --danger: #E11D48;
+        --success: #10B981;
+        --gold: #FCD34D;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+        background-color: var(--bg);
+        color: var(--text-main);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+        min-height: 100vh;
+        display: flex; justify-content: center; align-items: flex-start;
+        user-select: none;
+        padding-bottom: 20px;
+    }
+
+    .app { width: 100%; max-width: 480px; position: relative; }
+
+    /* ===== 顶部导航 ===== */
+    .nav-bar {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 14px 16px;
+        background: var(--card-bg);
+        position: sticky; top: 0; z-index: 100;
+    }
+    .nav-title { font-size: 17px; font-weight: 900; color: #111827; letter-spacing: 1px; }
+    .nav-right-group { display: flex; align-items: center; gap: 8px; }
+    .nav-right { width: 32px; height: 32px; border-radius: 50%; background: #F3F4F6; display: flex; align-items: center; justify-content: center; color: #4B5563; font-weight: 900; font-size: 18px; cursor: pointer; transition: background 0.2s; }
+    .nav-right:active { background: #E5E7EB; }
+
+    .vip-chip {
+        font-size: 11px; font-weight: 900; padding: 5px 10px; border-radius: 20px;
+        background: #F3F4F6; color: #6B7280; cursor: pointer;
+        border: 1px solid #E5E7EB; white-space: nowrap;
+        transition: all .2s;
+    }
+    .vip-chip.vip {
+        background: linear-gradient(135deg, #FEF3C7, #FDE68A);
+        color: #B45309; border-color: #FCD34D;
+        box-shadow: 0 2px 8px rgba(252,211,77,.4);
+    }
+    .login-chip {
+        font-size: 11px; font-weight: 900; padding: 5px 10px; border-radius: 20px;
+        background: #111827; color: #fff; cursor: pointer; border: 1px solid #111827;
+        white-space: nowrap;
+    }
+    .login-chip.logged-in {
+        background: #F3F4F6; color: #374151; border-color: #E5E7EB;
+        max-width: 110px; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* ===== 开奖结果区 ===== */
+    .draw-section {
+        background: var(--card-bg);
+        padding: 10px 16px 20px;
+        border-bottom: 1px solid var(--line);
+        text-align: center;
+    }
+    .draw-title { font-size: 13px; font-weight: 800; color: #374151; margin-bottom: 12px; letter-spacing: 0.5px; }
+    .draw-balls {
+        display: flex; justify-content: center; align-items: flex-start;
+        gap: 6px; flex-wrap: wrap;
+    }
+    .ball-cell {
+        display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .ball-zodiac {
+        font-size: 10px; font-weight: 800; color: #6B7280; line-height: 1;
+    }
+    .special-zodiac { font-size: 11px; color: #E11D48; }
+    .plus-sign, .special-tag { margin-top: 10px; }
+
+    .ball-3d {
+        width: 38px; height: 38px; border-radius: 50%;
+        display: flex; justify-content: center; align-items: center;
+        font-size: 16px; font-weight: 900; color: #fff;
+        font-family: "SF Mono", -apple-system, sans-serif;
+        position: relative; flex-shrink: 0;
+        text-shadow: 1px 1px 2px rgba(0,0,0,0.6);
+        box-shadow: inset -2px -2px 6px rgba(0,0,0,0.4), inset 2px 2px 4px rgba(255,255,255,0.4), 0 3px 6px rgba(0,0,0,0.15);
+    }
+    .ball-3d::after {
+        content: ''; position: absolute; top: 12%; left: 18%;
+        width: 30%; height: 25%; border-radius: 50%;
+        background: rgba(255,255,255,0.6); filter: blur(1px);
+    }
+    .wave-red { background: linear-gradient(135deg, #F87171, #B91C1C); }
+    .wave-blue { background: linear-gradient(135deg, #60A5FA, #1D4ED8); }
+    .wave-green { background: linear-gradient(135deg, #34D399, #047857); }
+    .ball-3d.special {
+        margin-left: 4px;
+        box-shadow: inset -2px -2px 6px rgba(0,0,0,0.4), inset 2px 2px 4px rgba(255,255,255,0.4), 0 0 8px rgba(239,68,68,0.3);
+    }
+    .plus-sign { color: #374151; font-size: 18px; font-weight: 900; margin: 0 2px; }
+    .special-tag { font-size: 12px; font-weight: 900; color: var(--danger); margin-left: 4px; }
+
+    /* ===== 标签栏 ===== */
+    .tabs-container {
+        background: var(--card-bg);
+        padding: 12px 0;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 16px;
+    }
+    .tabs-scroll {
+        display: flex; overflow-x: auto; gap: 8px; padding: 0 16px;
+        scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .tabs-scroll::-webkit-scrollbar { display: none; }
+    .tab-item {
+        padding: 8px 16px;
+        background: #F3F4F6;
+        border-radius: 20px;
+        font-size: 13px; font-weight: 800; color: #4B5563;
+        white-space: nowrap; cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .tab-item.active { background: #111827; color: #fff; box-shadow: 0 4px 10px -2px rgba(0,0,0,0.3); }
+
+    /* ===== 主预测卡 ===== */
+    .hero-card {
+        margin: 0 16px 12px;
+        background: linear-gradient(180deg, #1F2023 0%, #111111 100%);
+        border-radius: 20px;
+        padding: 24px 20px;
+        box-shadow: 0 12px 30px -10px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.1);
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+        border: 1px solid rgba(255,255,255,0.05);
+    }
+    .hero-card::before {
+        content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+        width: 150px; height: 80px;
+        background: radial-gradient(ellipse, rgba(255,255,255,0.08) 0%, transparent 70%);
+        pointer-events: none;
+    }
+
+    .hero-title {
+        font-size: 18px; font-weight: 900; color: var(--gold);
+        display: flex; justify-content: center; align-items: center; gap: 6px;
+        margin-bottom: 8px; position: relative; z-index: 2;
+        text-shadow: 0 2px 10px rgba(252,211,77,0.3);
+    }
+    .hero-subtitle {
+        font-size: 13px; color: #D1D5DB; margin-bottom: 16px;
+        position: relative; z-index: 2; font-weight: 500;
+    }
+    .hero-value {
+        font-size: 46px; font-weight: 900; color: #FB7185;
+        line-height: 1.1; margin-bottom: 20px;
+        font-family: "SF Mono", -apple-system, sans-serif;
+        letter-spacing: 2px;
+        text-shadow: 0 4px 20px rgba(251,113,133,0.4);
+        position: relative; z-index: 2;
+        word-break: break-all;
+    }
+    .hero-value.multi { font-size: 32px; letter-spacing: 0; }
+
+    .hero-lock {
+        display: none; flex-direction: column; align-items: center; justify-content: center;
+        gap: 8px; padding: 8px 0 12px;
+        position: relative; z-index: 2;
+    }
+    .hero-lock .lock-emoji { font-size: 34px; filter: drop-shadow(0 2px 8px rgba(0,0,0,.6)); }
+    .hero-lock .lock-txt { font-size: 13px; color: #9CA3AF; font-weight: 700; text-align: center; }
+    .hero-lock .lock-btn {
+        margin-top: 4px;
+        background: linear-gradient(135deg, #F59E0B, #EA580C);
+        color: #fff; font-size: 13px; font-weight: 800;
+        padding: 9px 24px; border-radius: 22px;
+        box-shadow: 0 6px 16px rgba(245,158,11,.35);
+        letter-spacing: .5px;
+        cursor: pointer;
+    }
+    .hero-lock .lock-btn:active { transform: scale(.97); }
+
+    .hero-rate-box {
+        background: rgba(16, 185, 129, 0.15);
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        border-radius: 8px;
+        padding: 8px 16px;
+        display: inline-block;
+        margin-bottom: 16px;
+        position: relative; z-index: 2;
+    }
+    .hero-rate-box span { font-size: 14px; font-weight: 900; color: #34D399; text-shadow: 0 1px 4px rgba(52,211,153,0.2); }
+
+    .hero-stats-row {
+        display: flex; justify-content: center; align-items: center; gap: 16px;
+        position: relative; z-index: 2;
+        background: rgba(255,255,255,0.05);
+        border-radius: 10px;
+        padding: 10px;
+    }
+    .hero-stat-item { font-size: 13px; font-weight: 700; color: #9CA3AF; display: flex; gap: 4px; }
+    .hero-stat-item span { color: #fff; }
+    .hero-stat-item .good { color: #34D399; }
+    .hero-stat-item .bad { color: #F87171; }
+
+    /* ===== 品牌水印 ===== */
+    .brand-watermark {
+        margin: 0 16px 16px;
+        background: linear-gradient(90deg, #FFF7ED 0%, #FFEDD5 50%, #FFF7ED 100%);
+        border: 1px solid #FED7AA;
+        border-radius: 12px;
+        padding: 11px 14px;
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        font-size: 12px; font-weight: 700; color: #C2410C;
+        letter-spacing: 0.3px;
+        position: relative; overflow: hidden;
+    }
+    .brand-watermark::before {
+        content: ''; position: absolute; inset: 0;
+        background: repeating-linear-gradient(
+            -45deg, rgba(251,146,60,0.055) 0px, rgba(251,146,60,0.055) 8px,
+            transparent 8px, transparent 16px
+        );
+        pointer-events: none;
+    }
+    .brand-watermark .dot {
+        width: 7px; height: 7px; border-radius: 50%;
+        background: #F97316; box-shadow: 0 0 0 3px rgba(249,115,22,0.18);
+        flex-shrink: 0; position: relative; z-index: 1;
+    }
+    .brand-watermark > span:last-child { position: relative; z-index: 1; }
+    .brand-watermark a { color: #C2410C; text-decoration: none; border-bottom: 1px dashed #FDBA74; }
+
+    /* ===== 历史战绩 ===== */
+    .history-section { padding: 0 16px; }
+    .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .history-title { font-size: 15px; font-weight: 900; color: #111827; display: flex; align-items: center; gap: 6px; }
+    .select-wrap { position: relative; }
+    .history-select {
+        padding: 6px 26px 6px 12px; border-radius: 8px;
+        border: 1px solid #D1D5DB; background: #fff;
+        font-size: 12px; font-weight: 800; color: #374151;
+        outline: none; -webkit-appearance: none; appearance: none;
+        cursor: pointer;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .select-wrap::after {
+        content: '▼'; position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+        font-size: 10px; color: #6B7280; pointer-events: none;
+    }
+
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+    .history-item {
+        background: #fff;
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: flex; justify-content: space-between; align-items: center;
+        border: 1px solid var(--line);
+        position: relative;
+        overflow: hidden;
+    }
+    .history-item::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+    .history-item.hit::before { background: #10B981; }
+    .history-item.miss::before { background: #E11D48; }
+
+    .history-item.locked {
+        background: #FFFBF5;
+        border-color: #FDE68A;
+        cursor: pointer;
+    }
+    .history-item.locked::before { background: #F59E0B; }
+    .history-item.locked:active { background: #FEF3E2; }
+
+    .history-info { display: flex; align-items: center; gap: 20px; }
+    .history-period { font-size: 14px; font-weight: 800; color: #374151; font-family: "SF Mono", -apple-system, sans-serif; }
+    .history-pred { font-size: 14px; font-weight: 900; color: var(--danger); font-family: -apple-system, sans-serif; }
+    .history-real { font-size: 14px; color: #6B7280; font-weight: 600; font-family: -apple-system, sans-serif; }
+    .history-lock-text { font-size: 13px; font-weight: 800; color: #B45309; display: flex; align-items: center; gap: 6px; }
+    .history-icon { font-size: 20px; font-weight: 900; }
+    .history-icon.hit { color: #10B981; }
+    .history-icon.miss { color: #E11D48; }
+
+    .empty-tip { text-align: center; font-size: 13px; color: #9CA3AF; padding: 20px 0; }
+    .loading-tip { text-align: center; font-size: 13px; color: #6B7280; padding: 40px 0; }
+
+    /* ===== 弹窗通用 ===== */
+    .modal-mask {
+        position: fixed; inset: 0; z-index: 999;
+        background: rgba(0,0,0,0.55);
+        display: none; align-items: center; justify-content: center;
+        padding: 24px;
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+    .modal-mask.show { display: flex; }
+    .modal-box {
+        width: 100%; max-width: 340px;
+        background: #fff; border-radius: 18px;
+        padding: 26px 22px 22px;
+        position: relative;
+        text-align: center;
+        animation: popIn .22s ease;
+        box-shadow: 0 20px 50px rgba(0,0,0,.3);
+    }
+    @keyframes popIn { from { transform: scale(.9); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+    .modal-close {
+        position: absolute; top: 8px; right: 14px;
+        font-size: 26px; color: #9CA3AF; cursor: pointer; line-height: 1;
+        font-weight: 300;
+    }
+    .modal-title { font-size: 18px; font-weight: 900; color: #111827; margin-bottom: 8px; }
+    .modal-sub { font-size: 13px; color: #6B7280; margin-bottom: 18px; line-height: 1.55; }
+    .modal-sub b { color: #EA580C; }
+    .modal-input {
+        width: 100%; height: 46px; border-radius: 10px;
+        border: 1px solid #D1D5DB; padding: 0 14px;
+        font-size: 15px; outline: none; margin-bottom: 12px;
+        text-align: center; letter-spacing: 1px;
+        background: #F9FAFB; color: #111827;
+        transition: all .2s;
+    }
+    .modal-input:focus { border-color: #F59E0B; background: #fff; box-shadow: 0 0 0 3px rgba(245,158,11,.12); }
+    .modal-btn {
+        width: 100%; height: 46px; border-radius: 10px; border: none;
+        background: linear-gradient(135deg, #F59E0B, #EA580C);
+        color: #fff; font-size: 15px; font-weight: 800;
+        cursor: pointer; transition: opacity .2s;
+        letter-spacing: .5px;
+    }
+    .modal-btn:active { opacity: .85; }
+    .modal-btn:disabled { opacity: .5; }
+    .modal-msg { font-size: 12px; margin-top: 12px; min-height: 16px; font-weight: 700; }
+    .modal-msg.err { color: #E11D48; }
+    .modal-msg.ok { color: #10B981; }
+    .modal-tip {
+        font-size: 11px; color: #9CA3AF; margin-top: 14px; line-height: 1.5;
+    }
+    .modal-switch {
+        margin-top: 12px; font-size: 12px; color: #6B7280;
+    }
+    .modal-switch a { color: #EA580C; font-weight: 800; cursor: pointer; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<div class="app">
+    <!-- 顶部导航 -->
+    <div class="nav-bar">
+        <div class="nav-title">鹰眼通六助手</div>
+        <div class="nav-right-group">
+            <div class="login-chip" id="loginChip" onclick="handleLoginChipClick()">登录 / 注册</div>
+            <div class="vip-chip" id="vipChip" onclick="openVipModal()">免费版</div>
+            <div class="nav-right" onclick="refreshData()" title="刷新数据">···</div>
+        </div>
+    </div>
+
+    <!-- 开奖区 -->
+    <div class="draw-section">
+        <div class="draw-title" id="drawTitle">加载中...</div>
+        <div class="draw-balls" id="drawBalls"></div>
+    </div>
+
+    <!-- 标签栏 -->
+    <div class="tabs-container">
+        <div class="tabs-scroll" id="tabsScroll">
+            <div class="loading-tip" style="padding: 10px;">计算中...</div>
+        </div>
+    </div>
+
+    <!-- 主预测卡 -->
+    <div class="hero-card">
+        <div class="hero-title" id="heroTitle">👑 绝命杀项</div>
+        <div class="hero-subtitle" id="heroSubtitle">最新一期预测结果（第 -- 期）</div>
+
+        <div class="hero-value" id="heroValue">--</div>
+
+        <div class="hero-lock" id="heroLock">
+            <div class="lock-emoji" id="lockEmoji">🔒</div>
+            <div class="lock-txt" id="lockTxt">请先登录后查看预测内容</div>
+            <div class="lock-btn" id="lockBtn">立即登录</div>
+        </div>
+
+        <div class="hero-rate-box">
+            <span id="heroRate">总胜率：--</span>
+        </div>
+        <div class="hero-stats-row">
+            <div class="hero-stat-item">最大连对 <span class="good" id="statMaxWin">--</span></div>
+            <div class="hero-stat-item">最大连黑 <span class="bad" id="statMaxLoss">--</span></div>
+            <div class="hero-stat-item">当前连对 <span class="good" id="statCurWin">--</span></div>
+        </div>
+    </div>
+
+    <!-- 品牌水印 -->
+    <div class="brand-watermark">
+        <span class="dot"></span>
+        <span>🌐 品牌官网：<a href="javascript:void(0)" id="brandLink">www.your-brand.com</a></span>
+    </div>
+
+    <!-- 历史战绩 -->
+    <div class="history-section">
+        <div class="history-header">
+            <div class="history-title">📊 历史战绩明细</div>
+            <div class="select-wrap">
+                <select class="history-select" id="selPeriod" onchange="recompute()">
+                    <option value="30">30 期</option>
+                    <option value="50" selected>50 期</option>
+                    <option value="100">100 期</option>
+                    <option value="200">200 期</option>
+                </select>
+            </div>
+        </div>
+        <div class="history-list" id="historyList">
+            <div class="empty-tip">加载数据中...</div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 登录 / 注册弹窗 ===== -->
+<div class="modal-mask" id="authModal">
+    <div class="modal-box">
+        <div class="modal-close" onclick="closeAuthModal()">×</div>
+        <div class="modal-title" id="authTitle">登录</div>
+        <div class="modal-sub" id="authSub">登录后可查看单期数预测内容</div>
+        <input class="modal-input" id="authUsername" type="text" placeholder="用户名" autocomplete="username">
+        <input class="modal-input" id="authPassword" type="password" placeholder="密码" autocomplete="current-password" onkeydown="if(event.key==='Enter')handleAuthSubmit()">
+        <button class="modal-btn" id="authBtn" onclick="handleAuthSubmit()">登录</button>
+        <div class="modal-msg" id="authMsg"></div>
+        <div class="modal-switch" id="authSwitch">
+            还没有账号？<a onclick="toggleAuthMode()">注册</a>
+        </div>
+    </div>
+</div>
+
+<!-- ===== VIP 升级弹窗 ===== -->
+<div class="modal-mask" id="vipModal">
+    <div class="modal-box">
+        <div class="modal-close" onclick="closeVipModal()">×</div>
+        <div class="modal-title">👑 升级 VIP 会员</div>
+        <div class="modal-sub">
+            免费会员仅开放 <b>单期数</b> 预测<br>
+            升级 VIP 解锁全部期数与完整历史战绩
+        </div>
+        <input class="modal-input" id="cardInput" type="text" placeholder="请输入卡密" autocomplete="off" onkeydown="if(event.key==='Enter')handleVerify()">
+        <button class="modal-btn" id="verifyBtn" onclick="handleVerify()">立即验证</button>
+        <div class="modal-msg" id="modalMsg"></div>
+        <div class="modal-tip">卡密验证成功后自动激活，请勿泄露您的卡密</div>
+    </div>
+</div>
+
+<script>
+    /* ===================== 配置区 ===================== */
+    const API_URL = ' https://eagle-auth.vivibeauty01.workers.dev';
+    const BRAND_SITE = 'www.your-brand.com';
+    const BRAND_HREF = 'https://' + BRAND_SITE;
+    const VIP_STORAGE_KEY = 'eagle_vip_state';
+    const CURRENT_USER_KEY = 'eagle_current_user';
+    const DEVICE_KEY = 'eagle_device_id';
+
+    const DATA_URL = 'https://neyetone.github.io/hksixe/history.json';
+
+    /* ===================== 数据字典 ===================== */
+    const zodiacToNumbers = {"鼠":[7,19,31,43],"牛":[6,18,30,42],"虎":[5,17,29,41],"兔":[4,16,28,40],"龙":[3,15,27,39],"蛇":[2,14,26,38],"马":[1,13,25,37,49],"羊":[12,24,36,48],"猴":[11,23,35,47],"鸡":[10,22,34,46],"狗":[9,21,33,45],"猪":[8,20,32,44]};
+    const zodiacKeys = ["鼠","牛","虎","兔","龙","蛇","马","羊","猴","鸡","狗","猪"];
+    const redWave = [1,2,7,8,12,13,18,19,23,24,29,30,34,35,40,45,46];
+    const blueWave = [3,4,9,10,14,15,20,25,26,31,36,37,41,42,47,48];
+
+    const sumMap = {"01合":[1,10],"02合":[2,11,20],"03合":[3,12,21,30],"04合":[4,13,22,31,40],"05合":[5,14,23,32,41],"06合":[6,15,24,33,42],"07合":[7,16,25,34,43],"08合":[8,17,26,35,44],"09合":[9,18,27,36,45],"10合":[19,28,37,46],"11合":[29,38,47],"12合":[39,48],"13合":[49]};
+    const doorMap = {"1门":[1,2,3,4,5,6,7,8,9],"2门":[10,11,12,13,14,15,16,17,18],"3门":[19,20,21,22,23,24,25,26,27],"4门":[28,29,30,31,32,33,34,35,36,37],"5门":[38,39,40,41,42,43,44,45,46,47,48,49]};
+    const segMap = {"1段":[1,2,3,4,5,6,7],"2段":[8,9,10,11,12,13,14],"3段":[15,16,17,18,19,20,21],"4段":[22,23,24,25,26,27,28],"5段":[29,30,31,32,33,34,35],"6段":[36,37,38,39,40,41,42],"7段":[43,44,45,46,47,48,49]};
+    const wuXingMap = {"金":[4,5,12,13,26,27,34,35,42,43],"木":[8,9,16,17,24,25,38,39,46,47],"水":[1,14,15,22,23,30,31,44,45],"火":[2,3,10,11,18,19,32,33,40,41,48,49],"土":[6,7,20,21,28,29,36,37]};
+
+    /* ===================== 全局状态 ===================== */
+    let SEQ = [];
+    let allFormulas = [];
+    let currentTabIndex = 0;
+    let vipState = { isVip: false, card: '', expire: '' };
+    let currentUser = null; // { username, token }
+
+    /* ===================== 工具函数 ===================== */
+    function padNum(n) { return n < 10 ? '0' + n : '' + n; }
+    function getWaveClass(n) { if (redWave.includes(n)) return 'wave-red'; if (blueWave.includes(n)) return 'wave-blue'; return 'wave-green'; }
+    function getZodiac(n) { for (const k in zodiacToNumbers) { if (zodiacToNumbers[k].includes(n)) return k; } return ''; }
+    function getHalfWave(n) { let w = redWave.includes(n) ? '红' : (blueWave.includes(n) ? '蓝' : '绿'); return w + (n%2!==0?'单':'双'); }
+    function getHead(n) { return Math.floor(n/10) + '头'; }
+    function getSumGroupReal(n) { for (const k in sumMap) { if (sumMap[k].includes(n)) return k; } return ''; }
+    function getDoorGroup(n) { for (const k in doorMap) { if (doorMap[k].includes(n)) return k; } return ''; }
+    function getSegGroup(n) { for (const k in segMap) { if (segMap[k].includes(n)) return k; } return ''; }
+    function getWuXing(n) { for (const k in wuXingMap) { if (wuXingMap[k].includes(n)) return k; } return ''; }
+    function getTailSum(n) { const s = Math.floor(n/10) + (n%10); return (s % 10) + '合尾'; }
+    function getHeadParity(n) { return Math.floor(n/10) + '头' + (n%2!==0?'单':'双'); }
+
+    function sortDesc(obj) { return Object.keys(obj).sort((a,b) => obj[b] - obj[a]); }
+
+    function pickKillWithCooldown(sortedPool, count, recentHistory) {
+        const selected = [];
+        for (let i = 0; i < sortedPool.length; i++) {
+            if (selected.length >= count) break;
+            if (!recentHistory.includes(sortedPool[i])) selected.push(sortedPool[i]);
+        }
+        if (selected.length < count) {
+            for (let i = 0; i < sortedPool.length; i++) {
+                if (selected.length >= count) break;
+                if (!selected.includes(sortedPool[i])) selected.push(sortedPool[i]);
+            }
+        }
+        return selected;
+    }
+
+    /* ===================== 期数判断 ===================== */
+    function periodLastDigit(p) {
+        const s = String(p).replace(/\D/g, '');
+        return parseInt(s.slice(-1) || '0', 10);
+    }
+    function isEvenPeriod(p) {
+        return periodLastDigit(p) % 2 === 0;
+    }
+
+    /* ===================== 设备 ID / 请求头 ===================== */
+    function getDeviceId() {
+        let id = localStorage.getItem(DEVICE_KEY);
+        if (!id) {
+            id = 'dev_' + (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '')
+                                             : Math.random().toString(36).slice(2) + Date.now().toString(36));
+            localStorage.setItem(DEVICE_KEY, id);
+        }
+        return id;
+    }
+    function buildAuthHeaders() {
+        return {
+            'Content-Type': 'application/json',
+            'x-timestamp': String(Math.floor(Date.now() / 1000)),
+            'x-nonce': crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : String(Math.random()).slice(2),
+            'x-device-id': getDeviceId()
+        };
+    }
+
+    /* ===================== 用户登录 / 注册（调用后端） ===================== */
+    function loadCurrentUser() {
+        try {
+            const raw = localStorage.getItem(CURRENT_USER_KEY);
+            if (raw) {
+                const parsed = raw.startsWith('{') ? JSON.parse(raw) : { username: raw };
+                if (parsed && parsed.username) currentUser = parsed;
+            }
+        } catch (e) {
+            localStorage.removeItem(CURRENT_USER_KEY);
+        }
+        updateLoginChip();
+    }
+    function updateLoginChip() {
+        const chip = document.getElementById('loginChip');
+        if (!chip) return;
+        if (currentUser) {
+            chip.className = 'login-chip logged-in';
+            chip.innerText = '👤 ' + currentUser.username;
+        } else {
+            chip.className = 'login-chip';
+            chip.innerText = '登录 / 注册';
+        }
+    }
+    function handleLoginChipClick() {
+        if (currentUser) {
+            if (confirm('当前已登录：' + currentUser.username + '\n是否退出登录？')) {
+                logoutUser();
+            }
+        } else {
+            openAuthModal('login');
+        }
+    }
+    function logoutUser() {
+        currentUser = null;
+        localStorage.removeItem(CURRENT_USER_KEY);
+        updateLoginChip();
+        renderHero();
+        renderHistory();
+    }
+
+    let authMode = 'login';
+    function openAuthModal(mode) {
+        authMode = mode || 'login';
+        document.getElementById('authModal').classList.add('show');
+        resetAuthForm();
+        updateAuthModalUI();
+        setTimeout(() => document.getElementById('authUsername').focus(), 120);
+    }
+    function closeAuthModal() {
+        document.getElementById('authModal').classList.remove('show');
+        const msg = document.getElementById('authMsg');
+        if (msg) { msg.innerText = ''; msg.className = 'modal-msg'; }
+    }
+    function resetAuthForm() {
+        document.getElementById('authUsername').value = '';
+        document.getElementById('authPassword').value = '';
+    }
+    function updateAuthModalUI() {
+        const title = document.getElementById('authTitle');
+        const sub = document.getElementById('authSub');
+        const btn = document.getElementById('authBtn');
+        const sw = document.getElementById('authSwitch');
+        if (authMode === 'login') {
+            title.innerText = '登录';
+            sub.innerText = '登录后可查看单期数预测内容';
+            btn.innerText = '登录';
+            sw.innerHTML = '还没有账号？<a onclick="toggleAuthMode()">注册</a>';
+        } else {
+            title.innerText = '注册';
+            sub.innerText = '注册会员即可免费查看单期数预测';
+            btn.innerText = '注册并登录';
+            sw.innerHTML = '已有账号？<a onclick="toggleAuthMode()">去登录</a>';
+        }
+    }
+    function toggleAuthMode() {
+        authMode = authMode === 'login' ? 'register' : 'login';
+        resetAuthForm();
+        updateAuthModalUI();
+        const msg = document.getElementById('authMsg');
+        if (msg) { msg.innerText = ''; msg.className = 'modal-msg'; }
+    }
+
+    async function handleAuthSubmit() {
+        const username = (document.getElementById('authUsername').value || '').trim();
+        const password = (document.getElementById('authPassword').value || '').trim();
+        const msg = document.getElementById('authMsg');
+        const btn = document.getElementById('authBtn');
+
+        if (!username || !password) {
+            msg.className = 'modal-msg err';
+            msg.innerText = '请输入用户名和密码';
+            return;
+        }
+        if (username.length < 2 || password.length < 4) {
+            msg.className = 'modal-msg err';
+            msg.innerText = '用户名至少2位，密码至少4位';
+            return;
+        }
+
+        btn.disabled = true;
+        msg.className = 'modal-msg';
+        msg.innerText = '提交中，请稍候...';
+
+        const endpoint = authMode === 'register' ? '/register' : '/login';
+
+        try {
+            const res = await fetch(API_URL + endpoint, {
+                method: 'POST',
+                headers: buildAuthHeaders(),
+                body: JSON.stringify({
+                    username: username,
+                    password: password,
+                    device_id: getDeviceId()
+                }),
+                cache: 'no-store'
+            });
+
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok || data.success === false || data.ok === false) {
+                msg.className = 'modal-msg err';
+                msg.innerText = data.message || data.msg || '操作失败，请重试';
+                return;
+            }
+
+            currentUser = {
+                username: username,
+                token: data.token || data.access_token || ''
+            };
+            localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(currentUser));
+
+            msg.className = 'modal-msg ok';
+            msg.innerText = authMode === 'register' ? '注册成功，正在登录...' : '登录成功';
+
+            updateLoginChip();
+            setTimeout(() => {
+                closeAuthModal();
+                renderHero();
+                renderHistory();
+            }, 500);
+
+        } catch (e) {
+            msg.className = 'modal-msg err';
+            msg.innerText = '网络异常，请稍后再试';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    /* ===================== 卡密 / VIP ===================== */
+    function loadVipState() {
+        try {
+            const raw = localStorage.getItem(VIP_STORAGE_KEY);
+            if (!raw) return;
+            const obj = JSON.parse(raw);
+            if (obj.expire) {
+                const t = new Date(obj.expire).getTime();
+                if (!isNaN(t) && t < Date.now()) {
+                    localStorage.removeItem(VIP_STORAGE_KEY);
+                    return;
+                }
+            }
+            vipState = { isVip: true, card: obj.card || '', expire: obj.expire || '' };
+        } catch (e) {
+            localStorage.removeItem(VIP_STORAGE_KEY);
+        }
+    }
+    function updateVipChip() {
+        const chip = document.getElementById('vipChip');
+        if (!chip) return;
+        if (vipState.isVip) {
+            chip.className = 'vip-chip vip';
+            chip.innerText = '👑 VIP';
+        } else {
+            chip.className = 'vip-chip';
+            chip.innerText = '免费版';
+        }
+    }
+    function parseVerifyData(data) {
+        if (typeof data === 'string') {
+            const ok = /^(ok|true|success|1|yes)$/i.test(data.trim());
+            return { ok, message: ok ? '验证成功' : (data.trim() || '卡密无效'), expire: null };
+        }
+        if (typeof data === 'boolean') return { ok: data, message: data ? '验证成功' : '卡密无效', expire: null };
+        if (!data || typeof data !== 'object') return { ok: false, message: '返回格式异常', expire: null };
+        const ok = data.success === true || data.ok === true || data.valid === true ||
+                   data.code === 0 || data.code === 200 || data.status === 'ok' || data.status === 200 || data.status === 'success' ||
+                   (data.data && (data.data.valid === true || data.data.success === true || data.data.code === 0));
+        let expire = data.expire || data.expires || data.expireAt || data.expiredAt || data.expired_at ||
+                     data.end_time || data.endTime ||
+                     (data.data && (data.data.expire || data.data.expiredAt || data.data.endTime)) || null;
+        const msg = data.message || data.msg || data.info ||
+                    (data.data && (data.data.message || data.data.msg)) ||
+                    (ok ? '验证成功' : '卡密无效或已过期');
+        return { ok, message: msg, expire };
+    }
+
+    async function verifyCardRemote(card) {
+        const payload = {
+            card: card, key: card, kami: card, code: card, licence: card, license: card,
+            username: currentUser ? currentUser.username : '',
+            token: currentUser ? (currentUser.token || '') : '',
+            device_id: getDeviceId()
+        };
+        const endpoints = ['/verify', '/check', '/api/verify', '/card/verify', '/api/check'];
+        let lastError = null;
+        for (const ep of endpoints) {
+            try {
+                const res = await fetch(API_URL + ep, {
+                    method: 'POST',
+                    headers: buildAuthHeaders(),
+                    body: JSON.stringify(payload),
+                    cache: 'no-store'
+                });
+                if (res.status === 404 || res.status === 405) continue;
+                const text = await res.text();
+                try {
+                    const data = JSON.parse(text);
+                    return parseVerifyData(data);
+                } catch (e) {
+                    if (text && text.trim().length < 120) return parseVerifyData(text);
+                }
+            } catch (e) { lastError = e; }
+        }
+        try {
+            const res = await fetch(API_URL + '/verify?card=' + encodeURIComponent(card) + '&key=' + encodeURIComponent(card) + '&device_id=' + encodeURIComponent(getDeviceId()), {
+                cache: 'no-store',
+                headers: buildAuthHeaders()
+            });
+            const text = await res.text();
+            try {
+                const data = JSON.parse(text);
+                return parseVerifyData(data);
+            } catch (e) { return parseVerifyData(text); }
+        } catch (e) { lastError = e; }
+        throw lastError || new Error('网络错误');
+    }
+
+    function openVipModal() {
+        if (!currentUser) {
+            openAuthModal('login');
+            return;
+        }
+        if (vipState.isVip) {
+            alert('您已是 VIP 会员，全部期数已解锁 ✅');
+            return;
+        }
+        document.getElementById('vipModal').classList.add('show');
+        setTimeout(() => document.getElementById('cardInput').focus(), 120);
+    }
+    function closeVipModal() {
+        document.getElementById('vipModal').classList.remove('show');
+        const msg = document.getElementById('modalMsg');
+        if (msg) { msg.innerText = ''; msg.className = 'modal-msg'; }
+    }
+    async function handleVerify() {
+        if (!currentUser) { openAuthModal('login'); return; }
+        const input = document.getElementById('cardInput');
+        const btn = document.getElementById('verifyBtn');
+        const msgEl = document.getElementById('modalMsg');
+        const card = (input.value || '').trim();
+        if (!card) {
+            msgEl.className = 'modal-msg err';
+            msgEl.innerText = '请输入卡密';
+            return;
+        }
+        btn.disabled = true;
+        msgEl.className = 'modal-msg';
+        msgEl.innerText = '验证中，请稍候...';
+        try {
+            const r = await verifyCardRemote(card);
+            if (r.ok) {
+                vipState = { isVip: true, card: card, expire: r.expire || '' };
+                localStorage.setItem(VIP_STORAGE_KEY, JSON.stringify({
+                    card: card, expire: r.expire || '', verifiedAt: Date.now(),
+                    username: currentUser.username
+                }));
+                msgEl.className = 'modal-msg ok';
+                msgEl.innerText = r.message || '验证成功，VIP 已激活！';
+                updateVipChip();
+                setTimeout(() => {
+                    closeVipModal();
+                    renderHero();
+                    renderHistory();
+                }, 900);
+            } else {
+                msgEl.className = 'modal-msg err';
+                msgEl.innerText = r.message || '卡密无效或已过期';
+            }
+        } catch (e) {
+            msgEl.className = 'modal-msg err';
+            msgEl.innerText = '网络异常，请稍后再试';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    /* ===================== 核心算法 ===================== */
+    function calcScores(pastSeq, targetCount, recentHistory) {
+        const miss = {}, freq = {};
+        for (let i = 1; i <= 49; i++) { miss[i] = 100; freq[i] = 0; }
+        for (let i = pastSeq.length - 1; i >= 0; i--) {
+            const num = pastSeq[i];
+            const diff = pastSeq.length - 1 - i;
+            if (miss[num] === 100) miss[num] = diff;
+            if (diff < 50) freq[num]++;
+        }
+        let maxMiss = 0, minMiss = 100;
+        for (let i = 1; i <= 49; i++) {
+            if (miss[i] > maxMiss) maxMiss = miss[i];
+            if (miss[i] < minMiss) minMiss = miss[i];
+        }
+        const missRange = (maxMiss - minMiss) || 1;
+        const normMiss = {};
+        for (let i = 1; i <= 49; i++) normMiss[i] = ((miss[i] - minMiss) / missRange) * 100;
+
+        const finalScores = {};
+        for (let i = 1; i <= 49; i++) finalScores[i] = normMiss[i] + (Math.random() * 0.01);
+
+        const sortedNums = Object.keys(finalScores).map(Number).sort((a, b) => finalScores[b] - finalScores[a]);
+        const selectedKills = pickKillWithCooldown(sortedNums, targetCount, recentHistory);
+
+        const zScores = {}, tScores = {}, headScores = {}, halfScores = {};
+        const sumScores = {}, doorScores = {}, segScores = {}, wuXingScores = {}, tailSumScores = {}, headParityScores = {};
+
+        zodiacKeys.forEach(z => zScores[z] = 0);
+        for (let t = 0; t < 10; t++) tScores[t] = 0;
+        for (let h = 0; h < 5; h++) headScores[h] = 0;
+        ['红单','红双','蓝单','蓝双','绿单','绿双'].forEach(k => halfScores[k] = 0);
+        for (const k in sumMap) sumScores[k] = 0;
+        for (const k in doorMap) doorScores[k] = 0;
+        for (const k in segMap) segScores[k] = 0;
+        for (const k in wuXingMap) wuXingScores[k] = 0;
+        for (let t = 0; t < 10; t++) tailSumScores[t + '合尾'] = 0;
+        for (let h = 0; h < 5; h++) { headParityScores[h + '头单'] = 0; headParityScores[h + '头双'] = 0; }
+
+        for (let i = 1; i <= 49; i++) {
+            const score = finalScores[i];
+            zScores[getZodiac(i)] += score;
+            tScores[i % 10] += score;
+            headScores[Math.floor(i / 10)] += score;
+            halfScores[getHalfWave(i)] += score;
+            sumScores[getSumGroupReal(i)] += score;
+            doorScores[getDoorGroup(i)] += score;
+            segScores[getSegGroup(i)] += score;
+            wuXingScores[getWuXing(i)] += score;
+            tailSumScores[getTailSum(i)] += score;
+            headParityScores[getHeadParity(i)] += score;
+        }
+
+        return {
+            sortedZ: sortDesc(zScores),
+            sortedT: sortDesc(tScores).map(Number),
+            sortedHead: sortDesc(headScores).map(Number),
+            sortedHalf: sortDesc(halfScores),
+            sortedSum: sortDesc(sumScores),
+            sortedDoor: sortDesc(doorScores),
+            sortedSeg: sortDesc(segScores),
+            sortedWuXing: sortDesc(wuXingScores),
+            sortedTailSum: sortDesc(tailSumScores),
+            sortedHeadParity: sortDesc(headParityScores),
+            killNums: selectedKills
+        };
+    }
+
+    /* ===================== 数据加载 ===================== */
+    async function refreshData() {
+        document.getElementById('drawTitle').innerText = '数据拉取中...';
+        document.getElementById('historyList').innerHTML = '<div class="empty-tip">更新数据中，请稍候...</div>';
+        try {
+            const res = await fetch(DATA_URL + '?t=' + Date.now(), { cache: 'no-store' });
+            if (!res.ok) throw new Error();
+            const raw = await res.json();
+            SEQ = raw.map(x => ({
+                period: String(x.period || x.issue || x.expect),
+                num: parseInt(x.num || x.number || x.code),
+                date: x.date || x.time || x.openTime || null,
+                flat: x.flat || x.codes || x.nums || null
+            })).filter(x => x.period && x.num > 0);
+            if (SEQ.every(x => !isNaN(Number(x.period)))) {
+                SEQ.sort((a, b) => Number(a.period) - Number(b.period));
+            }
+            recompute();
+        } catch (e) {
+            console.error(e);
+            SEQ = generateMockData(400);
+            recompute();
+        }
+    }
+    function generateMockData(count) {
+        const mock = [];
+        let base = 2024000;
+        for (let i = 0; i < count; i++) mock.push({ period: String(base + i), num: Math.floor(Math.random() * 49) + 1 });
+        return mock;
+    }
+    function recompute() {
+        if (SEQ.length < 10) return;
+        let testLen = parseInt(document.getElementById('selPeriod').value);
+        runAllCalculations(testLen);
+    }
+
+    /* ===================== 计算 12 项 ===================== */
+    function runAllCalculations(testLen) {
+        renderDrawSection();
+
+        let start = SEQ.length - testLen;
+        if (start < 10) start = 10;
+        const actualTestLen = SEQ.length - start;
+        const count = 1;
+
+        const defs = [
+            { id: 'kz', title: '绝命生肖', icon: '👑', format: (v) => v + '肖' },
+            { id: 'kt', title: '绝命毒尾', icon: '🎯', format: (v) => '杀 ' + v + ' 尾' },
+            { id: 'khead', title: '绝命断头', icon: '✂️', format: (v) => v },
+            { id: 'khalf', title: '绝命半波', icon: '🌊', format: (v) => v },
+            { id: 'ksum', title: '绝命合数', icon: '➕', format: (v) => v },
+            { id: 'kdoor', title: '绝命门数', icon: '🚪', format: (v) => v },
+            { id: 'kseg', title: '绝命段位', icon: '📏', format: (v) => v },
+            { id: 'ktailsum', title: '绝命合尾', icon: '🔢', format: (v) => v },
+            { id: 'kheadparity', title: '绝命头双', icon: '⚖️', format: (v) => v },
+            { id: 'kwuxing', title: '绝命五行', icon: '🪵', format: (v) => v },
+            { id: 'kn5', title: '绝命杀五码', icon: '🔥', format: (v) => v.join(' ') },
+            { id: 'kn10', title: '重火力覆盖', icon: '💥', format: (v) => v.join(' ') }
+        ];
+
+        const stats = {};
+        defs.forEach(d => stats[d.id] = { hits: 0, maxWin: 0, curWin: 0, curLoss: 0, maxLoss: 0, details: [] });
+
+        let histKZ = [], histKT = [], histKHead = [], histKHalf = [], histKSum = [], histKDoor = [], histKSeg = [], histKWuXing = [], histKTailSum = [], histKHeadParity = [], histKN5 = [], histKN10 = [];
+
+        for (let i = start; i < SEQ.length; i++) {
+            const past = SEQ.slice(0, i).map(x => x.num);
+            const real = SEQ[i].num;
+            const pools = calcScores(past, count, []);
+
+            const kZ = pickKillWithCooldown(pools.sortedZ, count, histKZ); histKZ = histKZ.concat(kZ).slice(-5);
+            const kT = pickKillWithCooldown(pools.sortedT, count, histKT); histKT = histKT.concat(kT).slice(-5);
+            const kHeadRaw = pickKillWithCooldown(pools.sortedHead, count, histKHead); const kHead = kHeadRaw.map(h => h + '头'); histKHead = histKHead.concat(kHeadRaw).slice(-5);
+            const kHalf = pickKillWithCooldown(pools.sortedHalf, count, histKHalf); histKHalf = histKHalf.concat(kHalf).slice(-5);
+            const kSum = pickKillWithCooldown(pools.sortedSum, count, histKSum); histKSum = histKSum.concat(kSum).slice(-5);
+            const kDoor = pickKillWithCooldown(pools.sortedDoor, count, histKDoor); histKDoor = histKDoor.concat(kDoor).slice(-5);
+            const kSeg = pickKillWithCooldown(pools.sortedSeg, count, histKSeg); histKSeg = histKSeg.concat(kSeg).slice(-5);
+            const kWuXing = pickKillWithCooldown(pools.sortedWuXing, count, histKWuXing); histKWuXing = histKWuXing.concat(kWuXing).slice(-5);
+            const kTailSum = pickKillWithCooldown(pools.sortedTailSum, count, histKTailSum); histKTailSum = histKTailSum.concat(kTailSum).slice(-5);
+            const kHeadParity = pickKillWithCooldown(pools.sortedHeadParity, count, histKHeadParity); histKHeadParity = histKHeadParity.concat(kHeadParity).slice(-5);
+
+            const p5 = calcScores(past, 5, histKN5); const kN5 = p5.killNums; histKN5 = histKN5.concat(kN5).slice(-8);
+            const p10 = calcScores(past, 10, histKN10); const kN10 = p10.killNums; histKN10 = histKN10.concat(kN10).slice(-8);
+
+            const rZ = getZodiac(real), rT = real % 10, rHead = getHead(real), rHalf = getHalfWave(real);
+            const rSum = getSumGroupReal(real), rDoor = getDoorGroup(real), rSeg = getSegGroup(real);
+            const rWuXing = getWuXing(real), rTailSum = getTailSum(real), rHeadParity = getHeadParity(real);
+
+            const record = (id, isHit, predArr, realLabel) => {
+                const s = stats[id];
+                s.details.push({ period: SEQ[i].period, realNum: real, realLabel, predArr, isHit });
+                if (isHit) { s.hits++; s.curWin++; s.curLoss = 0; if (s.curWin > s.maxWin) s.maxWin = s.curWin; }
+                else { s.curWin = 0; s.curLoss++; if (s.curLoss > s.maxLoss) s.maxLoss = s.curLoss; }
+            };
+
+            record('kz', !kZ.includes(rZ), kZ, rZ + '肖');
+            record('kt', !kT.includes(rT), kT.map(t => t + '尾'), rT + '尾');
+            record('khead', !kHead.includes(rHead), kHead, rHead);
+            record('khalf', !kHalf.includes(rHalf), kHalf, rHalf);
+            record('ksum', !kSum.includes(rSum), kSum, rSum);
+            record('kdoor', !kDoor.includes(rDoor), kDoor, rDoor);
+            record('kseg', !kSeg.includes(rSeg), kSeg, rSeg);
+            record('ktailsum', !kTailSum.includes(rTailSum), kTailSum, rTailSum);
+            record('kheadparity', !kHeadParity.includes(rHeadParity), kHeadParity, rHeadParity);
+            record('kwuxing', !kWuXing.includes(rWuXing), kWuXing, rWuXing);
+            record('kn5', !kN5.includes(real), kN5, String(real));
+            record('kn10', !kN10.includes(real), kN10, String(real));
+        }
+
+        const currentPast = SEQ.map(x => x.num);
+        const nextPools = calcScores(currentPast, count, []);
+
+        const nKZ = pickKillWithCooldown(nextPools.sortedZ, count, histKZ);
+        const nKT = pickKillWithCooldown(nextPools.sortedT, count, histKT);
+        const nKHeadRaw = pickKillWithCooldown(nextPools.sortedHead, count, histKHead); const nKHead = nKHeadRaw.map(h => h + '头');
+        const nKHalf = pickKillWithCooldown(nextPools.sortedHalf, count, histKHalf);
+        const nKSum = pickKillWithCooldown(nextPools.sortedSum, count, histKSum);
+        const nKDoor = pickKillWithCooldown(nextPools.sortedDoor, count, histKDoor);
+        const nKSeg = pickKillWithCooldown(nextPools.sortedSeg, count, histKSeg);
+        const nKWuXing = pickKillWithCooldown(nextPools.sortedWuXing, count, histKWuXing);
+        const nKTailSum = pickKillWithCooldown(nextPools.sortedTailSum, count, histKTailSum);
+        const nKHeadParity = pickKillWithCooldown(nextPools.sortedHeadParity, count, histKHeadParity);
+        const nKN5 = calcScores(currentPast, 5, histKN5).killNums;
+        const nKN10 = calcScores(currentPast, 10, histKN10).killNums;
+
+        const nextVals = {
+            kz: nKZ, kt: nKT, khead: nKHead, khalf: nKHalf, ksum: nKSum, kdoor: nKDoor,
+            kseg: nKSeg, ktailsum: nKTailSum, kheadparity: nKHeadParity, kwuxing: nKWuXing, kn5: nKN5, kn10: nKN10
+        };
+
+        allFormulas = defs.map(d => {
+            const s = stats[d.id];
+            const val = nextVals[d.id];
+            const valStr = d.format ? d.format(val) : val.join(' ');
+            const rate = actualTestLen > 0 ? (s.hits / actualTestLen * 100) : 0;
+            return {
+                ...d, val, valStr, stats: s, rate,
+                testLen: actualTestLen,
+                nextPeriod: parseInt(SEQ[SEQ.length - 1].period.replace(/\D/g, '')) + 1
+            };
+        });
+
+        allFormulas.sort((a, b) => b.rate - a.rate);
+        currentTabIndex = 0;
+
+        renderTabs();
+        renderHero();
+        renderHistory();
+    }
+
+    /* ===================== 渲染区 ===================== */
+    function renderDrawSection() {
+        if (SEQ.length === 0) return;
+        const latest = SEQ[SEQ.length - 1];
+        const special = latest.num;
+        const periodStr = latest.period;
+        document.getElementById('drawTitle').innerText = `第 ${periodStr} 期开奖结果`;
+
+        let flatNums = latest.flat || [];
+        if (!Array.isArray(flatNums) || flatNums.length !== 6) {
+            const seedFn = xmur3(periodStr); const rng = mulberry32(seedFn());
+            flatNums = [];
+            while (flatNums.length < 6) {
+                const r = Math.floor(rng() * 49) + 1;
+                if (r !== special && !flatNums.includes(r)) flatNums.push(r);
+            }
+            flatNums.sort((a, b) => a - b);
+        }
+
+        let html = '';
+        flatNums.forEach(n => {
+            html += `<div class="ball-cell">
+                <div class="ball-3d ${getWaveClass(n)}">${padNum(n)}</div>
+                <span class="ball-zodiac">${getZodiac(n)}</span>
+            </div>`;
+        });
+        html += `<span class="plus-sign">+</span>`;
+        html += `<div class="ball-cell">
+            <div class="ball-3d special ${getWaveClass(special)}">${padNum(special)}</div>
+            <span class="ball-zodiac special-zodiac">${getZodiac(special)}</span>
+        </div>`;
+        html += `<span class="special-tag">特</span>`;
+
+        document.getElementById('drawBalls').innerHTML = html;
+    }
+
+    function renderTabs() {
+        const scroll = document.getElementById('tabsScroll');
+        scroll.innerHTML = allFormulas.map((f, i) => {
+            const active = i === currentTabIndex ? ' active' : '';
+            return `<div class="tab-item${active}" onclick="switchTab(${i})">${f.title}</div>`;
+        }).join('');
+    }
+
+    function renderHero() {
+        if (!allFormulas.length) return;
+        const f = allFormulas[currentTabIndex];
+        const nextPeriod = f.nextPeriod;
+
+        const lockedByLogin = !currentUser;
+        const lockedByVip = currentUser && !vipState.isVip && isEvenPeriod(nextPeriod);
+
+        document.getElementById('heroTitle').innerText = f.icon + ' ' + f.title;
+        let sub = `最新一期预测结果（第 ${nextPeriod} 期）`;
+        if (lockedByLogin) sub += ' · 请先登录';
+        else if (lockedByVip) sub += ' · 双期数已锁定';
+        document.getElementById('heroSubtitle').innerText = sub;
+
+        const valEl = document.getElementById('heroValue');
+        const lockEl = document.getElementById('heroLock');
+        const lockEmoji = document.getElementById('lockEmoji');
+        const lockTxt = document.getElementById('lockTxt');
+        const lockBtn = document.getElementById('lockBtn');
+
+        if (lockedByLogin) {
+            valEl.style.display = 'none';
+            lockEl.style.display = 'flex';
+            lockEmoji.innerText = '🔐';
+            lockTxt.innerText = '登录用户才能查看预测内容';
+            lockBtn.innerText = '立即登录';
+            lockBtn.onclick = () => openAuthModal('login');
+        } else if (lockedByVip) {
+            valEl.style.display = 'none';
+            lockEl.style.display = 'flex';
+            lockEmoji.innerText = '🔒';
+            lockTxt.innerText = '本期为双期数 · 核心预测已锁定';
+            lockBtn.innerText = '👑 升级 VIP 解锁';
+            lockBtn.onclick = () => openVipModal();
+        } else {
+            lockEl.style.display = 'none';
+            valEl.style.display = '';
+            valEl.innerText = f.valStr;
+            valEl.className = 'hero-value' + (f.val.length > 2 ? ' multi' : '');
+        }
+
+        document.getElementById('heroRate').innerText =
+            `总胜率(近${f.testLen}期)：${f.rate.toFixed(1)}% (命中 ${f.stats.hits} / ${f.testLen} 期)`;
+        document.getElementById('statMaxWin').innerText = f.stats.maxWin;
+        document.getElementById('statMaxLoss').innerText = f.stats.maxLoss;
+        document.getElementById('statCurWin').innerText = f.stats.curWin;
+    }
+
+    function renderHistory() {
+        if (!allFormulas.length) return;
+        const f = allFormulas[currentTabIndex];
+        const details = f.stats.details;
+        const listEl = document.getElementById('historyList');
+
+        if (!details || details.length === 0) {
+            listEl.innerHTML = '<div class="empty-tip">暂无历史记录</div>';
+            return;
+        }
+
+        const displayArr = details.slice().reverse();
+
+        listEl.innerHTML = displayArr.map(d => {
+            const lockedByLogin = !currentUser;
+            const lockedByVip = currentUser && !vipState.isVip && isEvenPeriod(d.period);
+
+            if (lockedByLogin) {
+                return `<div class="history-item locked" onclick="openAuthModal('login')">
+                    <div class="history-info">
+                        <span class="history-period">${d.period}</span>
+                        <span class="history-lock-text">🔐 登录后查看</span>
+                    </div>
+                    <div class="history-icon" style="color:#F59E0B;">🔐</div>
+                </div>`;
+            }
+            if (lockedByVip) {
+                return `<div class="history-item locked" onclick="openVipModal()">
+                    <div class="history-info">
+                        <span class="history-period">${d.period}</span>
+                        <span class="history-lock-text">🔒 双期数 · VIP 专享</span>
+                    </div>
+                    <div class="history-icon" style="color:#F59E0B;">🔒</div>
+                </div>`;
+            }
+
+            const cls = d.isHit ? 'hit' : 'miss';
+            const icon = d.isHit ? '✅' : '❌';
+            let predStr = Array.isArray(d.predArr) ? d.predArr.join(' ') : d.predArr;
+            if (f.id === 'kt') predStr = '杀 ' + predStr;
+
+            return `<div class="history-item ${cls}">
+                <div class="history-info">
+                    <span class="history-period">${d.period}</span>
+                    <span class="history-pred">${predStr}</span>
+                    <span class="history-real">开 ${padNum(d.realNum)} (${d.realLabel})</span>
+                </div>
+                <div class="history-icon ${cls}">${icon}</div>
+            </div>`;
+        }).join('');
+    }
+
+    function switchTab(idx) {
+        if (idx === currentTabIndex) return;
+        currentTabIndex = idx;
+        const tabs = document.querySelectorAll('.tab-item');
+        tabs.forEach((t, i) => t.classList.toggle('active', i === idx));
+        if (tabs[idx]) tabs[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        renderHero();
+        renderHistory();
+    }
+
+    /* ===================== 品牌水印 ===================== */
+    function setupBrand() {
+        const a = document.getElementById('brandLink');
+        if (a) {
+            a.innerText = BRAND_SITE;
+            a.onclick = () => window.open(BRAND_HREF, '_blank');
+        }
+    }
+
+    /* ===================== 随机种子工具 ===================== */
+    function xmur3(str) {
+        for (var i = 0, h = 1779033703 ^ str.length; i < str.length; i++) {
+            h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+            h = h << 13 | h >>> 19;
+        }
+        return function () {
+            h = Math.imul(h ^ h >>> 16, 2246822507);
+            h = Math.imul(h ^ h >>> 13, 3266489909);
+            return (h ^= h >>> 16) >>> 0;
+        }
+    }
+    function mulberry32(a) {
+        return function () {
+            var t = a += 0x6D2B79F5;
+            t = Math.imul(t ^ t >>> 15, t | 1);
+            t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+            return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        }
+    }
+
+    /* ===================== 初始化 ===================== */
+    window.onload = () => {
+        loadCurrentUser();
+        loadVipState();
+        updateVipChip();
+        setupBrand();
+        refreshData();
+    };
+</script>
+</body>
+</html>
